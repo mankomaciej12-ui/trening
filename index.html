@@ -215,7 +215,7 @@ dialog.sheet[open]{animation:up .35s var(--ease-sheet)}
 <script>
 (function () {
 "use strict";
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 
 /* ---- Aktualizacja z pliku: nowsza wersja zapisana w telefonie podmienia tę ---- */
 const storedCode = localStorage.getItem("tl.code"), storedV = +localStorage.getItem("tl.codeV") || 0;
@@ -338,6 +338,13 @@ const ico = {
   check: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
 };
 const dayById = id => PLAN.find(d => d.id === id);
+/* Ćwiczenia dnia w kolejności ustawionej przez użytkownika (D.order[dzień] = lista slotów) */
+function exOf(d) {
+  const ord = (D.order || {})[d.id];
+  if (!ord) return d.ex;
+  const pos = s => { const i = ord.indexOf(s); return i < 0 ? 1e3 : i; };
+  return d.ex.slice().sort((a, b) => pos(a.s) - pos(b.s));
+}
 
 function cfg(slot) {
   for (const d of PLAN) for (const e of d.ex) if (e.s === slot) {
@@ -445,11 +452,11 @@ function vTrain() {
     h += `<div class="banner"><span class="tag dl">${wk} TYG.</span><div><b>Pora na deload</b>Na ${D.goal === "redukcja" ? "redukcji" : "masie"} co ${a}–${b} tygodni: 7 dni na 50% ciężaru. Wcześniej, jeśli siła stoi i brak chęci.<br><button class="btn btn-tint" data-act="deload">Zacznij deload</button></div></div>`;
   }
 
-  h += `<p class="foot" style="margin:0 4px 12px"><span class="tag ${d.type}">${d.type.toUpperCase()}</span> &nbsp;${d.ex.length} ćwiczeń` +
-    (lastS ? ` · ostatnio ${esc(dayById(lastS.day).name)}, ${esc(dshort(lastS.date))}` : "") + `</p>`;
+  h += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 6px"><p class="foot" style="margin:0 4px"><span class="tag ${d.type}">${d.type.toUpperCase()}</span> &nbsp;${d.ex.length} ćwiczeń` +
+    (lastS ? ` · ostatnio ${esc(dayById(lastS.day).name)}, ${esc(dshort(lastS.date))}` : "") + `</p><button class="btn btn-plain" data-act="order" style="flex-shrink:0;font-size:.9375rem">Kolejność</button></div>`;
 
   let firstC = true;
-  d.ex.forEach((e, idx) => {
+  exOf(d).forEach((e, idx) => {
     const c = cfg(e.s), t = target(c, dl), [, restTxt] = restOf(c), bw = isB(c);
     const h0 = hist(c.n), last = h0[h0.length - 1];
     const dr = draft && draft[c.s] || [];
@@ -618,6 +625,26 @@ function renderSwap() {
 }
 function openSheetKeep(html) { const y = sheet.scrollTop; if (sheet.open) { sheetIn.innerHTML = `<div class="grab" aria-hidden="true"></div>` + html; sheet.scrollTop = y; } else openSheet(html); }
 
+/* Kolejność ćwiczeń: strzałki w górę/w dół (dostępne bez przeciągania, działa z VoiceOver) */
+const icoUp = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
+const icoDown = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+let orderOpen = false;
+function openOrder() { orderOpen = true; renderOrder(); }
+sheet.addEventListener("close", () => { if (orderOpen) { orderOpen = false; render(); } });
+function renderOrder(focusI, act) {
+  const d = dayById(day), list = exOf(d), custom = !!(D.order && D.order[day]);
+  openSheetKeep(`<div class="sheet-bar"><span style="min-width:72px"></span><h2>Kolejność · ${esc(d.name)}</h2><button class="btn btn-plain" data-act="odone" style="font-weight:600">Gotowe</button></div>
+    <div class="list" style="margin-top:8px">` + list.map((e, i) => {
+      const c = cfg(e.s);
+      return `<div class="row" style="padding-right:8px"><span class="ex-num">${i + 1}</span><span style="flex:1;min-width:0">${esc(c.n)}<span class="sub">${isC(c) ? "wielostawowe" : "izolowane"}</span></span>
+        <button class="icon-btn" data-act="oup" data-i="${i}" aria-label="Przesuń wyżej: ${esc(c.n)}" ${i === 0 ? "disabled style=\"opacity:.3\"" : ""}>${icoUp}</button>
+        <button class="icon-btn" data-act="odown" data-i="${i}" aria-label="Przesuń niżej: ${esc(c.n)}" ${i === list.length - 1 ? "disabled style=\"opacity:.3\"" : ""}>${icoDown}</button></div>`;
+    }).join("") + `</div>
+    <p class="foot">Program zaleca kolejność z planu: najpierw ciężkie ćwiczenia wielostawowe, potem izolacje. Zmieniaj ją np. wtedy, gdy sprzęt jest zajęty. Serie wstępne przeliczą się same.</p>
+    ${custom ? `<div class="list" style="margin-top:20px"><button class="row" data-act="oreset" style="color:var(--accent-text)">Przywróć kolejność z planu</button></div>` : ""}`);
+  if (focusI != null) { const b = sheetIn.querySelector(`[data-act="${act}"][data-i="${focusI}"]`); (b && !b.disabled ? b : sheetIn.querySelector(`[data-i="${focusI}"]:not([disabled])`))?.focus(); }
+}
+
 function openExHist(n) {
   const hh = hist(n);
   openSheet(`<div class="sheet-bar"><span style="min-width:72px"></span><h2>${esc(n)}</h2><button class="btn btn-plain" data-act="sclose" style="font-weight:600">Gotowe</button></div>
@@ -701,6 +728,7 @@ view.addEventListener("click", e => {
     save(); render(); return;
   }
   if (act === "swap") return openSwap(card.dataset.slot);
+  if (act === "order") return openOrder();
   if (act === "finish") return finish();
   if (act === "discard") { if (confirm("Odrzucić wpisane serie z tego treningu?")) { delete D.drafts[day]; save(); render(); } return; }
   if (act === "deload") { D.deloadStart = new Date().toISOString(); save(); render(); toast("Deload: 7 dni na 50% ciężaru"); return; }
@@ -719,6 +747,14 @@ sheetIn.addEventListener("click", e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
   const act = a.dataset.act, st = swapState;
   if (act === "sclose") return sheet.close();
+  if (act === "oup" || act === "odown") {
+    const ord = exOf(dayById(day)).map(e => e.s), i = +a.dataset.i, j = act === "oup" ? i - 1 : i + 1;
+    if (j < 0 || j >= ord.length) return;
+    [ord[i], ord[j]] = [ord[j], ord[i]];
+    D.order = D.order || {}; D.order[day] = ord; save(); renderOrder(j, act); return;
+  }
+  if (act === "oreset") { if (D.order) delete D.order[day]; save(); renderOrder(); return; }
+  if (act === "odone") { sheet.close(); return; }
   if (act === "sopt") {
     const base = PLAN.flatMap(d => d.ex).find(x => x.s === st.slot), g = G[base.g];
     const o = a.dataset.n === base.n ? [base.n, base.lo, base.hi, base.f] : g.o.find(x => x[0] === a.dataset.n);
@@ -745,7 +781,7 @@ sheetIn.addEventListener("click", e => {
 
 function finish() {
   const dr = D.drafts[day] || {}, d = dayById(day), ex = [];
-  d.ex.forEach(e => {
+  exOf(d).forEach(e => {
     const c = cfg(e.s);
     const sets = (dr[e.s] || []).filter(s => s && s.done && num(s.r)).map(s => ({ w: num(s.w) || 0, r: num(s.r) }));
     if (sets.length) ex.push({ slot: c.s, n: c.n, lo: c.lo, hi: c.hi, sets });
