@@ -148,6 +148,14 @@ details[open]>summary.row::after{transform:rotate(90deg)}
 .set.done .chk{background:var(--green);border-color:var(--green);color:#fff}
 .set.done input{background:transparent}
 .add-set{min-height:40px;font-size:.875rem}
+.set-btns{display:flex;justify-content:space-between}
+.add-set:disabled{opacity:.35}
+.rpe{display:flex;gap:6px;margin:0 0 6px 42px}
+.set:not(.done)+.rpe{display:none}
+.rpe button{flex:1;min-height:36px;padding:0 4px;border:0;border-radius:18px;background:var(--fill-2);font-size:.8125rem;font-weight:600;color:var(--label-2);cursor:pointer}
+.rpe button[aria-pressed="true"]{background:var(--accent-fill);color:#fff}
+.unote{margin:8px 4px 0 0;padding:8px 12px;border-radius:var(--radius-md);background:var(--fill-2);font-size:.8125rem;line-height:1.4;white-space:pre-line}
+.pr{color:var(--green-text);font-weight:700}
 
 /* Timer */
 .timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 80px);z-index:19;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 16px;border-radius:999px;
@@ -215,7 +223,7 @@ dialog.sheet[open]{animation:up .35s var(--ease-sheet)}
 <script>
 (function () {
 "use strict";
-const APP_VERSION = 2;
+const APP_VERSION = 5;
 
 /* ---- Aktualizacja z pliku: nowsza wersja zapisana w telefonie podmienia tę ---- */
 const storedCode = localStorage.getItem("tl.code"), storedV = +localStorage.getItem("tl.codeV") || 0;
@@ -314,13 +322,15 @@ const PLAN = [
 
 /* ---------------- Dane ---------------- */
 const KEY = "tl.data";
-const fresh = () => ({ sessions: [], swaps: {}, drafts: {}, goal: "masa", deloadStart: null, bw: [] });
+const fresh = () => ({ sessions: [], swaps: {}, drafts: {}, goal: "redukcja", deloadStart: null, bw: [] });
 let D;
 try { D = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { D = fresh(); }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(D)); }
   catch (e) { toast("Nie udało się zapisać. Zrób kopię zapasową w Ustawieniach."); }
 }
+// wersja 5: domyślnym celem jest redukcja (jednorazowo, potem wybór w Ustawieniach zostaje)
+if (!D.goal2) { D.goal2 = 1; D.goal = "redukcja"; save(); }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ---------------- Pomocnicze ---------------- */
@@ -334,6 +344,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const dshort = iso => new Date(iso).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
 const dlong = iso => new Date(iso).toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
 const ico = {
+  note: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
   swap: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4L4 7l3 3M4 7h12a4 4 0 0 1 4 4M17 20l3-3-3-3M20 17H8a4 4 0 0 1-4-4"/></svg>',
   check: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width:3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
 };
@@ -346,8 +357,18 @@ function exOf(d) {
   return d.ex.slice().sort((a, b) => pos(a.s) - pos(b.s));
 }
 
+/* Redukcja (s. 63): przy utrzymaniu mięśni najważniejsza jest intensywność, więc ćwiczenia wielostawowe
+   idą o 2 powtórzenia niżej (cięższe serie), w granicach zakresu danego ćwiczenia z konfiguratora */
+function planEx(e) {
+  if (D.goal !== "redukcja" || !isC(e) || isB(e)) return e;
+  const o = G[e.g].o.find(x => x[0] === e.n) || [0, e.lo];
+  const lo = Math.min(e.lo, Math.max(o[1], e.lo - 2));
+  if (lo === e.lo) return e;
+  return Object.assign({}, e, { lo, hi: lo + 2 });
+}
 function cfg(slot) {
-  for (const d of PLAN) for (const e of d.ex) if (e.s === slot) {
+  for (const d of PLAN) for (const e0 of d.ex) if (e0.s === slot) {
+    const e = planEx(e0);
     const sw = D.swaps[slot];
     return sw ? Object.assign({}, e, sw, { note: sw.n === e.n ? e.note : "" }) : Object.assign({}, e);
   }
@@ -372,6 +393,27 @@ const setsStr = (sets, bw) => {
   return sets.map(s => (bw ? "+" : "") + fmt(s.w || 0) + "×" + s.r).join(" · ");
 };
 
+/* Szacowany maks na 1 powtórzenie (wzór Epleya). Przy ćwiczeniach z masą ciała liczy się dociążenie, więc tam go nie używamy */
+const e1 = s => (s.w || 0) * (1 + (s.r || 0) / 30);
+const bestE1 = sets => Math.max(...sets.map(e1));
+function flagsOf(n) {
+  for (const d of PLAN) for (const e of d.ex) if (e.n === n) return e.f;
+  for (const k in G) { const o = G[k].o.find(x => x[0] === n); if (o) return o[3]; }
+  return "";
+}
+const metric = (n, sets) => flagsOf(n).includes("b") ? topW(sets) : bestE1(sets);
+/* Kalkulator talerzy: ćwiczenia ze sztangą, talerze na jedną stronę gryfu */
+const BAR = /sztang|Pendlay|OHP|Przysiad klasyczny|Martwy ciąg|Hip thrust/i;
+function plates(w) {
+  let side = (w - (D.bar || 20)) / 2; if (!(side > 0)) return "";
+  const out = [];
+  for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (side >= p - 1e-9) { out.push(fmt(p)); side -= p; }
+  return side > .01 ? "" : out.join(" + ");
+}
+/* Partia mięśniowa slotu (z grupy konfiguratora) */
+const PART = { klata: "Klatka", barki: "Barki", plecy: "Plecy", nogi: "Nogi", dwuglowe: "Nogi", triceps: "Triceps", biceps: "Biceps", brzuch: "Brzuch" };
+function partOf(slot) { for (const d of PLAN) for (const e of d.ex) if (e.s === slot) return PART[e.g.replace(/[A-Z]$/, "")]; return null; }
+
 /* Cel na dziś wg zasad progresji (s. 60–62) */
 function target(c, deload) {
   const h = hist(c.n), last = h[h.length - 1];
@@ -380,6 +422,8 @@ function target(c, deload) {
   const W = topW(last.sets);
   const allTop = last.sets.length >= c.sets && last.sets.every(s => (s.r || 0) >= c.hi);
   if (deload) return { w: isB(c) ? 0 : r25(W * 0.5), reps: last.sets.slice(0, c.sets).map(s => Math.min(s.r, c.hi)).concat(reps).slice(0, c.sets), msg: "Deload: połowa ciężaru, spokojnie i technicznie." };
+  const fail = isC(c) && last.sets.some(s => s.e === 3), easy = last.sets.every(s => s.e === 1);
+  if (allTop && fail) return { w: W, reps: Array(c.sets).fill(c.hi), msg: "Górę zakresu zrobiłeś do upadku. Powtórz ten ciężar z zapasem 1–2 powtórzeń, potem dokładasz." };
   if (allTop) {
     const w = W + 2.5;
     const msg = isB(c) && c.hi >= 15 && !W ? "Wszystkie serie na " + c.hi + ". Utrudnij ruch albo dołóż obciążenie."
@@ -389,8 +433,12 @@ function target(c, deload) {
     return { w, reps, msg, up: true };
   }
   const under = last.sets.some(s => (s.r || 0) < c.lo);
-  const t = reps.map((_, i) => { const r = last.sets[i] ? last.sets[i].r || 0 : c.lo; return Math.min(Math.max(r + 1, c.lo), c.hi); });
-  return { w: W, reps: t, msg: under ? "Ostatnio poniżej " + c.lo + " powtórzeń: zostań przy tym ciężarze, a jeśli to się powtarza, zdejmij 2,5 kg." : "Ten sam ciężar, +1 powtórzenie w serii." + (isC(c) ? " Zapas 1–2 powtórzeń." : "") };
+  const step = fail ? 0 : easy ? 2 : 1;
+  const t = reps.map((_, i) => { const r = last.sets[i] ? last.sets[i].r || 0 : c.lo; return Math.min(Math.max(r + step, c.lo), c.hi); });
+  return { w: W, reps: t, msg: under ? "Ostatnio poniżej " + c.lo + " powtórzeń: zostań przy tym ciężarze, a jeśli to się powtarza, zdejmij 2,5 kg."
+    : fail ? "Ostatnio seria do upadku: powtórz ten wynik, tym razem z zapasem 1–2 powtórzeń."
+    : easy ? "Ostatnio było lekko: spróbuj +2 powtórzenia w serii." + (isC(c) ? " Nadal z zapasem 1–2." : "")
+    : "Ten sam ciężar, +1 powtórzenie w serii." + (isC(c) ? " Zapas 1–2 powtórzeń." : "") };
 }
 
 /* Zastój: brak progresu od ≥ 2 tygodni (s. 62) */
@@ -433,6 +481,7 @@ const view = $("#view");
 function render() {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
   ({ train: vTrain, progress: vProgress, rules: vRules, settings: vSettings })[tab]();
+  awake();
 }
 
 function vTrain() {
@@ -452,6 +501,10 @@ function vTrain() {
     h += `<div class="banner"><span class="tag dl">${wk} TYG.</span><div><b>Pora na deload</b>Na ${D.goal === "redukcja" ? "redukcji" : "masie"} co ${a}–${b} tygodni: 7 dni na 50% ciężaru. Wcześniej, jeśli siła stoi i brak chęci.<br><button class="btn btn-tint" data-act="deload">Zacznij deload</button></div></div>`;
   }
 
+  const lb = D.lastBackup ? new Date(D.lastBackup).getTime() : 0;
+  if (!draft && D.sessions.length >= 3 && Date.now() - lb > 14 * DAY && Date.now() > (D.backupSnooze || 0))
+    h += `<div class="banner"><span class="tag dl">KOPIA</span><div><b>Zrób kopię wyników</b>${lb ? "Ostatnia " + Math.floor((Date.now() - lb) / DAY) + " dni temu." : "Jeszcze nie było kopii."} Wyniki są tylko w tym telefonie.<br><button class="btn btn-tint" data-act="export">Zapisz kopię</button><button class="btn btn-plain" data-act="bsnooze" style="margin-top:8px">Później</button></div></div>`;
+
   h += `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px 0 6px"><p class="foot" style="margin:0 4px"><span class="tag ${d.type}">${d.type.toUpperCase()}</span> &nbsp;${d.ex.length} ćwiczeń` +
     (lastS ? ` · ostatnio ${esc(dayById(lastS.day).name)}, ${esc(dshort(lastS.date))}` : "") + `</p><button class="btn btn-plain" data-act="order" style="flex-shrink:0;font-size:.9375rem">Kolejność</button></div>`;
 
@@ -460,15 +513,17 @@ function vTrain() {
     const c = cfg(e.s), t = target(c, dl), [, restTxt] = restOf(c), bw = isB(c);
     const h0 = hist(c.n), last = h0[h0.length - 1];
     const dr = draft && draft[c.s] || [];
-    const nSets = Math.max(c.sets, dr.length);
+    const nSets = setsN(c.s);
     const wu = warmups(c, firstC, dr[0] && num(dr[0].w) || t.w);
     if (isC(c) && !bw) firstC = false;
+    const pl = !isB(c) && t.w && BAR.test(c.n) ? plates(t.w) : "";
     const goalTxt = t.first ? "Dobierz ciężar" : (bw && !t.w ? "" : (bw ? "+" : "") + fmt(t.w) + " kg × ") + t.reps.join(" · ");
     h += `<article class="ex" data-slot="${c.s}">
       <div class="ex-head"><span class="ex-num">${idx + 1}</span>
         <div class="ex-title"><h3>${esc(c.n)}</h3><p class="meta">${c.sets} × ${c.lo}–${c.hi} · ${isC(c) ? "zapas 1–2 powt." : "można do upadku"} · przerwa ${restTxt}</p></div>
-        <button class="icon-btn" data-act="swap" aria-label="Zamień ćwiczenie lub zakres">${ico.swap}</button></div>
-      <div class="goal${t.up ? " up" : ""}"><div class="goal-row"><span class="goal-label">Cel</span><span class="goal-val num">${goalTxt}</span></div><p class="goal-note">${esc(t.msg)}</p></div>
+        <button class="icon-btn" data-act="note" aria-label="Notatka do ćwiczenia">${ico.note}</button><button class="icon-btn" data-act="swap" aria-label="Zamień ćwiczenie lub zakres">${ico.swap}</button></div>
+      <div class="goal${t.up ? " up" : ""}"><div class="goal-row"><span class="goal-label">Cel</span><span class="goal-val num">${goalTxt}</span></div><p class="goal-note">${esc(t.msg)}</p>${pl ? `<p class="goal-note num">Talerze na stronę: <b>${pl}</b> (gryf ${fmt(D.bar || 20)} kg)</p>` : ""}</div>
+      ${D.notes && D.notes[c.n] ? `<p class="unote"><b>Notatka:</b> ${esc(D.notes[c.n])}</p>` : ""}
       ${!dl && stalled(c) ? `<p class="warn"><b>Zastój od ponad 2 tygodni.</b> ${D.goal === "redukcja" ? "Na redukcji celem jest utrzymanie siły, więc to normalne. Jeśli przeszkadza: " : ""}Po kolei: zmień zakres → zmień ćwiczenie (przycisk ⇄) → deload → kolejny plan.</p>` : ""}
       ${last ? `<p class="last num">Ostatnio (${esc(dshort(last.date))}): ${esc(setsStr(last.sets, bw))}</p>` : ""}
       ${wu ? `<details class="warm"><summary>Serie wstępne</summary><p class="num">${wu} → seria właściwa</p></details>` : ""}
@@ -480,9 +535,10 @@ function vTrain() {
       h += `<div class="set${s.done ? " done" : ""}" data-i="${i}"><span class="n">${i + 1}</span>
         <input data-k="w" inputmode="decimal" enterkeyhint="next" value="${esc(wv)}" placeholder="${bw ? "0" : "kg"}" aria-label="Seria ${i + 1}, ciężar w kg">
         <input data-k="r" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" value="${esc(s.r || "")}" placeholder="${t.reps[i] || c.lo}" aria-label="Seria ${i + 1}, powtórzenia">
-        <button class="chk" data-act="done" aria-pressed="${!!s.done}" aria-label="Seria ${i + 1} zrobiona">${ico.check}</button></div>`;
+        <button class="chk" data-act="done" aria-pressed="${!!s.done}" aria-label="Seria ${i + 1} zrobiona">${ico.check}</button></div>
+        <div class="rpe" role="group" aria-label="Seria ${i + 1}: jak ciężko było" data-i="${i}">${[[1, "Lekko"], [2, "W sam raz"], [3, "Do upadku"]].map(([v, l]) => `<button data-act="rate" data-v="${v}" aria-pressed="${s.e === v}">${l}</button>`).join("")}</div>`;
     }
-    h += `</div><button class="btn btn-plain add-set" data-act="addset">+ Dodaj serię</button></article>`;
+    h += `</div><div class="set-btns"><button class="btn btn-plain add-set" data-act="delset" ${nSets <= 1 ? "disabled" : ""}>− Usuń serię</button><button class="btn btn-plain add-set" data-act="addset">+ Dodaj serię</button></div></article>`;
   });
   h += `<button class="btn btn-pri btn-block" data-act="finish" style="margin-top:8px">Zakończ trening</button>`;
   if (draft) h += `<button class="btn btn-plain btn-block" data-act="discard" style="margin-top:4px;color:var(--red-text)">Odrzuć ten trening</button>`;
@@ -491,6 +547,14 @@ function vTrain() {
 
 function vProgress() {
   let h = `<h1 style="margin-top:28px">Postęp</h1>`;
+  // podsumowanie bieżącego tygodnia (od poniedziałku)
+  const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7);
+  const wkS = D.sessions.filter(s => new Date(s.date) >= mon), parts = {};
+  let nSet = 0, nPr = 0;
+  wkS.forEach(s => { nPr += s.pr || 0; s.ex.forEach(e => { nSet += e.sets.length; const p = partOf(e.slot); if (p) parts[p] = (parts[p] || 0) + e.sets.length; }); });
+  h += `<h2 class="sec">Ten tydzień</h2><div class="list"><div class="row"><span>Treningi</span><span class="val num">${wkS.length} z ${PLAN.length}</span></div>
+    <div class="row"><span style="min-width:0">Serie robocze<span class="sub num">${Object.keys(parts).length ? Object.entries(parts).map(([k, v]) => k + " " + v).join(" · ") : "Jeszcze nic w tym tygodniu"}</span></span><span class="val num">${nSet}</span></div>
+    <div class="row"><span>Nowe rekordy</span><span class="val num${nPr ? " pr" : ""}">${nPr}</span></div></div>`;
   // masa ciała (s. 18): codzienne ważenie, liczy się średnia tygodniowa
   const wkAvg = off => { const to = Date.now() - off * 7 * DAY, fr = to - 7 * DAY; const v = D.bw.filter(x => { const t = new Date(x.date).getTime(); return t > fr && t <= to; }).map(x => x.kg); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const a0 = wkAvg(0), a1 = wkAvg(1);
@@ -505,8 +569,8 @@ function vProgress() {
   h += `<h2 class="sec">Ćwiczenia</h2>`;
   if (!withH.length) h += `<div class="empty">Tu pojawią się wykresy ciężarów, gdy zakończysz pierwszy trening.</div>`;
   else h += `<div class="list">` + withH.map(([n, hh]) => {
-    const ws = hh.map(x => topW(x.sets)), d = ws[ws.length - 1] - ws[0];
-    return `<button class="row" data-act="exhist" data-n="${esc(n)}"><span style="min-width:0">${esc(n)}<span class="sub num">${esc(setsStr(hh[hh.length - 1].sets, false))}${d > 0 ? ` · <span class="delta">+${fmt(d)} kg</span>` : ""}</span></span>${spark(ws)}<span class="chev">›</span></button>`;
+    const bw = flagsOf(n).includes("b"), ws = hh.map(x => metric(n, x.sets)), d = Math.round((ws[ws.length - 1] - ws[0]) * 10) / 10;
+    return `<button class="row" data-act="exhist" data-n="${esc(n)}"><span style="min-width:0">${esc(n)}<span class="sub num">${esc(setsStr(hh[hh.length - 1].sets, false))}${bw ? "" : " · maks ≈ " + fmt(Math.round(ws[ws.length - 1]))}${d > 0 ? ` · <span class="delta">+${fmt(d)} kg</span>` : ""}</span></span>${spark(ws)}<span class="chev">›</span></button>`;
   }).join("") + `</div>`;
 
   const ss = D.sessions.slice().sort((a, b) => a.date < b.date ? 1 : -1);
@@ -526,13 +590,12 @@ function spark(ws) {
   return `<svg class="spark" viewBox="0 0 64 26" aria-hidden="true"><polyline points="${pts}"/></svg>`;
 }
 
-function chart(hh) {
-  const ws = hh.map(x => topW(x.sets));
+function chart(hh, ws, what) {
   const W = 320, H = 150, L = 36, R = 10, T = 12, B = 22;
   const mn = Math.min(...ws), mx = Math.max(...ws), pad = (mx - mn) * .15 || 2.5, lo = Math.max(0, mn - pad), hi = mx + pad;
   const x = i => ws.length < 2 ? (L + W - R) / 2 : L + i * (W - L - R) / (ws.length - 1);
   const y = w => T + (1 - (w - lo) / (hi - lo)) * (H - T - B);
-  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Wykres ciężaru: od ${fmt(ws[0])} do ${fmt(ws[ws.length - 1])} kg">`;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${what}: od ${fmt(ws[0])} do ${fmt(ws[ws.length - 1])} kg">`;
   [lo, (lo + hi) / 2, hi].forEach(v => { s += `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(Math.round(v))}</text>`; });
   s += `<polyline class="ln" points="${ws.map((w, i) => x(i) + "," + y(w)).join(" ")}"/>`;
   ws.forEach((w, i) => { s += `<circle class="pt" cx="${x(i)}" cy="${y(w)}" r="3.5"/>`; });
@@ -547,14 +610,14 @@ function vRules() {
   <div class="list">
   ${R("Harmonogram tygodnia", `<p>Przykład: <b>pon</b> Push A · <b>wt</b> Pull A · <b>śr</b> wolne · <b>czw</b> Push B · <b>pt</b> Pull B · weekend wolny.</p><p>Dni możesz przesuwać, byle zostały 4 treningi w tygodniu i ta sama kolejność. Aplikacja sama podpowiada następny trening.</p>`, true)}
   ${R("Progresja: zakres i stały ciężar", `<p>Zakres 6–8 znaczy: wszystkie serie <b>tym samym ciężarem</b>, od 6 do 8 powtórzeń.</p><ul><li>Co trening dokładasz 1 powtórzenie w serii.</li><li>Gdy zrobisz górę zakresu we wszystkich seriach, dokładasz <b>2,5–5 kg</b> i wracasz na dół zakresu.</li><li>Izolacje rosną wolniej: cięższy hantel raz na 1–2 miesiące to norma.</li></ul><p>Liczy się tylko progres przy tej samej technice. Bujanie się i oszukiwanie to nie progres. Lepsza technika też jest progresem.</p>`)}
-  ${R("Jak ciężko: zapas powtórzeń", `<p><b>Ćwiczenia wielostawowe</b> (także podciąganie i dipy): kończysz serię z zapasem <b>1–2 powtórzeń</b>.</p><p><b>Izolacje i maszyny</b> możesz robić do upadku.</p><p>Każda seria ma być ciężka. Test: czy dałbyś radę zrobić więcej, gdyby od tego coś zależało?</p>`)}
+  ${R("Jak ciężko: zapas powtórzeń", `<p><b>Ćwiczenia wielostawowe</b> (także podciąganie i dipy): kończysz serię z zapasem <b>1–2 powtórzeń</b>.</p><p><b>Izolacje i maszyny</b> możesz robić do upadku.</p><p>Każda seria ma być ciężka. Test: czy dałbyś radę zrobić więcej, gdyby od tego coś zależało?</p><p><b>Ocena serii.</b> Po odhaczeniu serii stuknij „Lekko”, „W sam raz” albo „Do upadku”. Aplikacja dopasuje cel: po lekkiej serii proponuje +2 powtórzenia, a po ćwiczeniu wielostawowym zrobionym do upadku każe powtórzyć wynik zamiast dokładać.</p>`)}
   ${R("Rozgrzewka i serie wstępne", `<ul><li>Około 5 min rowerek, bieżnia lub orbitrek, do pierwszego potu.</li><li>Delikatne wymachy rąk i nóg, krążenia szyi i nadgarstków, rotatory z gumą.</li><li>Opcjonalnie: glute bridge i plank, 3 × 10 s.</li></ul><p><b>Pierwsze ćwiczenie wielostawowe:</b> 5 × 50%, 3 × 70%, 1 × 90% ciężaru roboczego.<br><b>Kolejne wielostawowe:</b> 3 × 70%, 1 × 90%.</p><p>Serie wstępne rób tak, jak serię właściwą. Aplikacja wylicza je w karcie ćwiczenia.</p>`)}
   ${R("Przerwy między seriami", `<ul><li>Wielostawowe, 5–7 powt.: 2–3 min</li><li>Wielostawowe, 8–10 powt.: około 2 min</li><li>Izolacje: 1–1,5 min</li></ul><p>Odpocznij tak, żeby się zregenerować, ale nie ostygnąć. Minutnik startuje sam po odhaczeniu serii.</p>`)}
   ${R("Tempo i pauza", `<p><b>W górę:</b> dynamicznie, ale pod kontrolą. <b>W dół:</b> kontrolowanie, bez celowego przeciągania.</p><p>Opcjonalnie <b>pauza 2 s</b> na dole (sztanga na klatce, dół przysiadu). Daje pewność pełnego zakresu i czystej techniki.</p>`)}
   ${R("Zamienniki ćwiczeń", `<p>Zamieniasz <b>tylko w obrębie tej samej grupy</b> z konfiguratora. Przycisk ⇄ pokazuje dozwolone ćwiczenia.</p><p>Zakres wybierasz z zakresu ćwiczenia: szerokość 2 powtórzeń (np. 5–7, 7–9), a przy izolacjach do 4 (np. 8–12).</p><p>Przy nudzie lub zastoju zmieniaj pojedyncze ćwiczenia, nie cały plan. Wtedy widać, czy siła naprawdę rośnie.</p>`)}
   ${R("Zastój: co robić", `<p>Jeden słabszy trening nic nie znaczy. Zmiany wprowadzasz dopiero po <b>2–3 tygodniach</b> bez progresu.</p><p>Najpierw sprawdź: dodatni bilans kalorii, sen, czy nie robisz wszystkiego do upadku.</p><ul><li>1. Zmień zakres powtórzeń.</li><li>2. Zmień ćwiczenie z konfiguratora.</li><li>3. Zrób deload, jeśli dawno go nie było.</li><li>4. Nadal stoi: przejdź na kolejny plan.</li></ul>`)}
   ${R("Deload", `<p>Co <b>8–12 tygodni na masie</b> i co <b>6–8 tygodni na redukcji</b>: 7 dni treningu na <b>50% ciężaru</b>. Częściej, jeśli jesteś zmęczony i brak progresu.</p><p>Deload nie psuje progresu: zbija zmęczenie i zmniejsza ryzyko kontuzji.</p>`)}
-  ${R("Siła spada na redukcji", `<p>Mały spadek jest normalny: siła względem masy ciała może zostać ta sama. Na redukcji celem jest <b>utrzymanie siły</b>.</p><ul><li>Chudniesz szybciej niż 0,5–1% masy na tydzień? Dodaj kalorii.</li><li>Dawno nie było deloadu? Zrób go.</li><li>Pilnuj snu.</li><li>Po deloadzie nadal spada: odejmij 1 serię w ćwiczeniu, które leci w dół (zmniejszysz liczbę serii przyciskiem ⇄).</li></ul>`)}
+  ${R("Siła spada na redukcji", `<p><b>Powtórzenia na redukcji.</b> Przy utrzymaniu mięśni najważniejsza jest intensywność, a objętość może być mniejsza. Dlatego na redukcji ćwiczenia wielostawowe są o 2 powtórzenia niżej niż w planie (np. 8–10 → 6–8), ale nie niżej niż pozwala dane ćwiczenie. Izolacje zostają bez zmian. Cel zmienisz w Ustawieniach.</p><p>Mały spadek jest normalny: siła względem masy ciała może zostać ta sama. Na redukcji celem jest <b>utrzymanie siły</b>.</p><ul><li>Chudniesz szybciej niż 0,5–1% masy na tydzień? Dodaj kalorii.</li><li>Dawno nie było deloadu? Zrób go.</li><li>Pilnuj snu.</li><li>Po deloadzie nadal spada: odejmij 1 serię w ćwiczeniu, które leci w dół (zmniejszysz liczbę serii przyciskiem ⇄).</li></ul>`)}
   ${R("Podciąganie, gdy jeszcze nie wychodzi", `<ul><li>3 × 6 negatywów (jak najwolniejsze opuszczanie) + ściąganie drążka 2 × 8–10.</li><li>Co trening +1 negatyw, aż do 12.</li><li>Podciąganie w ćwierć ruchu ze skrzyni, z czasem odsuwaj skrzynię.</li><li>W trakcie treningu 3–4 razy zwis na drążku.</li><li>Gdy zrobisz 4–5 podciągnięć podchwytem, przechodzisz na serie z planu.</li></ul>`)}
   ${R("Priorytet (tylko na masie)", `<p>Raczej po roku solidnego stażu. Na partię, na której ci zależy, możesz dodać <b>od 2 do maksymalnie 5 serii w tygodniu</b>, ale <b>tylko izolacjami</b>. Nigdy dodatkowych wyciskań, wiosłowań, martwych ciągów, przysiadów, dipów ani podciągania.</p><p>Dodawaj po 2 serie. Jeśli siła spada, odejmij to, co dodałeś.</p>`)}
   ${R("Technika", `<p>Obejrzyj film przed ćwiczeniem, zrób tak samo i <b>nagraj się z boku</b>. To najlepszy sposób na wyłapanie błędów i sprawdzenie, czy seria była naprawdę ciężka. Linki do filmów są w karcie zamiany (⇄).</p>`)}
@@ -566,7 +629,7 @@ function vSettings() {
   view.innerHTML = `<h1 style="margin-top:28px">Ustawienia</h1>
   <h2 class="sec">Cel</h2>
   <div class="seg" role="group" aria-label="Cel" style="margin:0"><button data-goal="masa" aria-pressed="${D.goal === "masa"}">Masa</button><button data-goal="redukcja" aria-pressed="${D.goal === "redukcja"}">Redukcja</button></div>
-  <p class="foot">Plan jest ten sam. Cel zmienia tylko częstotliwość deloadu i podpowiedzi przy zastoju.</p>
+  <p class="foot">${D.goal === "redukcja" ? "Na redukcji ćwiczenia wielostawowe są o 2 powtórzenia niżej, np. 6–8 zamiast 8–10: cięższe serie pomagają utrzymać siłę i mięśnie. Izolacje bez zmian." : "Na masie zakresy są jak w planie."} Cel zmienia też częstotliwość deloadu i podpowiedzi przy zastoju.</p>
   <h2 class="sec">Deload</h2>
   <div class="list"><div class="row"><span>Ostatni deload</span><span class="val">${D.deloadStart ? esc(dlong(D.deloadStart)) : "jeszcze nie było"}</span></div>
   <div class="row"><span>Tygodnie treningu od tego czasu</span><span class="val num">${wk} z ${a}–${b}</span></div>
@@ -574,11 +637,13 @@ function vSettings() {
   <h2 class="sec">Plan</h2>
   <div class="list"><div class="row"><span>Program</span><span class="val">Plan nr 4 · Push/Pull</span></div>
   <div class="row"><span>Zamienione ćwiczenia</span><span class="val num">${Object.keys(D.swaps).length}</span></div>
+  <div class="row"><label for="barSel">Gryf do kalkulatora talerzy</label><select id="barSel" class="field" style="width:auto;min-height:36px">${[20, 15, 10].map(v => `<option value="${v}"${(D.bar || 20) === v ? " selected" : ""}>${v} kg</option>`).join("")}</select></div>
   <button class="row" data-act="resetplan" style="color:var(--accent-text)">Przywróć oryginalne ćwiczenia</button></div>
   <h2 class="sec">Kopia zapasowa</h2>
-  <div class="list"><button class="row" data-act="export" style="color:var(--accent-text)">Zapisz kopię wyników</button>
+  <div class="list"><div class="row"><span>Ostatnia kopia</span><span class="val">${D.lastBackup ? esc(dlong(D.lastBackup)) : "jeszcze nie było"}</span></div>
+  <button class="row" data-act="export" style="color:var(--accent-text)">Zapisz kopię wyników</button>
   <button class="row" data-act="import" style="color:var(--accent-text)">Wczytaj kopię wyników</button></div>
-  <p class="foot">Wyniki są tylko w tym telefonie. Raz na jakiś czas zapisz kopię, np. do Plików albo wyślij ją sobie.</p>
+  <p class="foot">Wyniki są tylko w tym telefonie. Co 2 tygodnie aplikacja przypomni o kopii. Zapisz ją np. do Plików albo wyślij sobie.</p>
   <h2 class="sec">Aplikacja</h2>
   <div class="list"><div class="row"><span>Wersja</span><span class="val num">${APP_VERSION}</span></div>
   <button class="row" data-act="update" style="color:var(--accent-text)">Wgraj aktualizację z pliku</button></div>
@@ -600,12 +665,12 @@ function windows(lo, hi, iso) {
   return out;
 }
 function openSwap(slot) {
-  const base = PLAN.flatMap(d => d.ex).find(e => e.s === slot), c = cfg(slot), g = G[base.g];
+  const base = planEx(PLAN.flatMap(d => d.ex).find(e => e.s === slot)), c = cfg(slot), g = G[base.g];
   swapState = { slot, n: c.n, lo: c.lo, hi: c.hi, sets: c.sets, f: c.f };
   renderSwap();
 }
 function renderSwap() {
-  const st = swapState, base = PLAN.flatMap(d => d.ex).find(e => e.s === st.slot), g = G[base.g];
+  const st = swapState, base = planEx(PLAN.flatMap(d => d.ex).find(e => e.s === st.slot)), g = G[base.g];
   const opts = [[base.n, base.lo, base.hi, base.f, true]].concat(g.o.filter(o => o[0] !== base.n).map(o => [o[0], o[1], o[2], o[3], false]));
   const cur = opts.find(o => o[0] === st.n) || opts[0];
   const rmin = cur[4] ? Math.min(...(g.o.find(o => o[0] === base.n) || [0, base.lo, base.hi]).slice(1, 3), base.lo) : cur[1];
@@ -645,11 +710,19 @@ function renderOrder(focusI, act) {
   if (focusI != null) { const b = sheetIn.querySelector(`[data-act="${act}"][data-i="${focusI}"]`); (b && !b.disabled ? b : sheetIn.querySelector(`[data-i="${focusI}"]:not([disabled])`))?.focus(); }
 }
 
+function openNote(n) {
+  openSheet(`<div class="sheet-bar"><button class="btn btn-plain" data-act="sclose">Anuluj</button><h2>Notatka</h2><button class="btn btn-plain" data-act="nsave" data-n="${esc(n)}" style="font-weight:600">Zapisz</button></div>
+    <p class="foot" style="margin:0 4px 8px">${esc(n)}</p>
+    <textarea id="noteIn" class="field" rows="4" maxlength="300" aria-label="Notatka do ćwiczenia" placeholder="Np. ławka nr 3, oparcie na 2. ząbku" style="padding:10px 12px;min-height:110px;resize:vertical;font:inherit">${esc((D.notes || {})[n] || "")}</textarea>
+    <p class="foot">Notatka pokaże się w karcie tego ćwiczenia przy każdym treningu. Zostaw puste pole, żeby ją usunąć.</p>`);
+}
+
 function openExHist(n) {
-  const hh = hist(n);
+  const hh = hist(n), bw = flagsOf(n).includes("b");
   openSheet(`<div class="sheet-bar"><span style="min-width:72px"></span><h2>${esc(n)}</h2><button class="btn btn-plain" data-act="sclose" style="font-weight:600">Gotowe</button></div>
-    <h2 class="sec">Ciężar roboczy</h2>${chart(hh)}
-    <h2 class="sec">Treningi</h2><div class="list">` + hh.slice().reverse().map(x => `<div class="row"><span>${esc(dshort(x.date))}</span><span class="val num">${esc(setsStr(x.sets, false))}</span></div>`).join("") + `</div>`);
+    <h2 class="sec">${bw ? "Dociążenie" : "Szacowany maks (1 powtórzenie)"}</h2>${chart(hh, hh.map(x => metric(n, x.sets)), bw ? "Wykres dociążenia" : "Wykres szacowanego maksa")}
+    ${bw ? "" : `<p class="foot">Liczony z najlepszej serii: ciężar × (1 + powtórzenia / 30). Dzięki temu widać, czy np. 65 kg × 6 to więcej niż 60 kg × 8.</p>`}
+    <h2 class="sec">Treningi</h2><div class="list">` + hh.slice().reverse().map(x => `<div class="row"><span>${esc(dshort(x.date))}${bw ? "" : `<span class="sub num">maks ≈ ${fmt(Math.round(bestE1(x.sets)))} kg</span>`}</span><span class="val num">${esc(setsStr(x.sets, false))}</span></div>`).join("") + `</div>`);
 }
 function openSess(id) {
   const s = D.sessions.find(x => x.id === id); if (!s) return;
@@ -678,7 +751,18 @@ function tickTimer() {
   if (left > 0) { timerEl.className = "timer"; timerEl.innerHTML = `<span class="sub" style="font-size:.8125rem;color:var(--label-2)">Przerwa</span><span class="t num">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</span><button data-act="t30">+30 s</button><button data-act="tstop">Pomiń</button>`; }
   else { if (!timerEl.classList.contains("end")) { beep(); timerEl.className = "timer end"; timerEl.innerHTML = `<span class="t" style="min-width:0">Czas na serię</span><button data-act="tstop">OK</button>`; } }
 }
-function stopTimer() { clearInterval(tInt); timerEl.hidden = true; tEnd = 0; }
+function stopTimer() { clearInterval(tInt); timerEl.hidden = true; tEnd = 0; awake(); }
+
+/* Ekran nie gaśnie, gdy trening trwa (są wpisane serie albo leci przerwa) */
+let wl = null;
+async function awake() {
+  const on = tab === "train" && document.visibilityState === "visible" && (!!D.drafts[day] || tEnd > 0);
+  try {
+    if (on && !wl && "wakeLock" in navigator) { wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); }
+    else if (!on && wl) { const x = wl; wl = null; await x.release(); }
+  } catch (e) {}
+}
+document.addEventListener("visibilitychange", awake);
 timerEl.addEventListener("click", e => { const a = e.target.closest("[data-act]"); if (!a) return; if (a.dataset.act === "tstop") stopTimer(); if (a.dataset.act === "t30") { tEnd += 30000; tickTimer(); } });
 
 let toastT = 0;
@@ -690,6 +774,11 @@ document.querySelector(".tabbar").addEventListener("click", e => {
   tab = b.dataset.tab; render(); scrollTo(0, 0);
 });
 
+/* Liczba serii w bieżącym treningu: plan, chyba że dodano/usunięto serie (D.drafts[dzień]["n:"+slot]) */
+function setsN(slot) {
+  const d = D.drafts[day] || {}, dr = d[slot] || [];
+  return d["n:" + slot] || Math.max(cfg(slot).sets, dr.length);
+}
 function draftSets(slot) {
   D.drafts[day] = D.drafts[day] || {};
   return D.drafts[day][slot] = D.drafts[day][slot] || [];
@@ -700,7 +789,7 @@ view.addEventListener("input", e => {
   const ds = draftSets(card.dataset.slot);
   ds[i] = ds[i] || {};
   ds[i][inp.dataset.k] = inp.value;
-  save();
+  save(); awake();
 });
 view.addEventListener("click", e => {
   const a = e.target.closest("[data-act],[data-day],[data-goal]"); if (!a) return;
@@ -715,19 +804,32 @@ view.addEventListener("click", e => {
       if (!rIn.value) rIn.value = t.reps[i] || c.lo;
       if (!wIn.value) wIn.value = isB(c) ? "0" : "";
       if (!wIn.value) { wIn.focus(); toast("Wpisz ciężar"); return; }
-      ds[i] = { w: wIn.value, r: rIn.value, done: true };
-      startTimer(restOf(c)[0]);
+      ds[i] = { w: wIn.value, r: rIn.value, done: true, e: ds[i].e };
+      startTimer(restOf(c)[0]); awake();
     } else ds[i].done = false;
     save();
     row.classList.toggle("done", !!ds[i].done); a.setAttribute("aria-pressed", !!ds[i].done);
     return;
   }
   if (act === "addset") {
-    const slot = card.dataset.slot, c = cfg(slot), ds = draftSets(slot);
-    const n = Math.max(c.sets, ds.length); for (let i = ds.length; i <= n; i++) ds[i] = ds[i] || {};
+    const slot = card.dataset.slot, ds = draftSets(slot), n = Math.min(10, setsN(slot) + 1);
+    D.drafts[day]["n:" + slot] = n; for (let i = ds.length; i < n; i++) ds[i] = {};
+    save(); render(); return;
+  }
+  if (act === "delset") {
+    const slot = card.dataset.slot, ds = draftSets(slot), n = Math.max(1, setsN(slot) - 1);
+    D.drafts[day]["n:" + slot] = n; ds.length = Math.min(ds.length, n);
     save(); render(); return;
   }
   if (act === "swap") return openSwap(card.dataset.slot);
+  if (act === "note") return openNote(cfg(card.dataset.slot).n);
+  if (act === "rate") {
+    const g = a.closest(".rpe"), i = +g.dataset.i, ds = draftSets(card.dataset.slot), v = +a.dataset.v;
+    ds[i] = ds[i] || {}; ds[i].e = ds[i].e === v ? undefined : v; save();
+    g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === ds[i].e));
+    return;
+  }
+  if (act === "bsnooze") { D.backupSnooze = Date.now() + 3 * DAY; save(); render(); return; }
   if (act === "order") return openOrder();
   if (act === "finish") return finish();
   if (act === "discard") { if (confirm("Odrzucić wpisane serie z tego treningu?")) { delete D.drafts[day]; save(); render(); } return; }
@@ -743,10 +845,19 @@ view.addEventListener("click", e => {
   if (act === "wipe") { if (confirm("Usunąć wszystkie treningi, wagę i ustawienia? Tego nie da się cofnąć. Najpierw możesz zapisać kopię.")) { D = fresh(); save(); render(); toast("Dane usunięte"); } return; }
 });
 
+view.addEventListener("change", e => {
+  if (e.target.id === "barSel") { D.bar = +e.target.value; save(); toast("Gryf: " + D.bar + " kg"); }
+});
+
 sheetIn.addEventListener("click", e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
   const act = a.dataset.act, st = swapState;
   if (act === "sclose") return sheet.close();
+  if (act === "nsave") {
+    const v = $("#noteIn").value.trim(); D.notes = D.notes || {};
+    if (v) D.notes[a.dataset.n] = v; else delete D.notes[a.dataset.n];
+    save(); sheet.close(); render(); return;
+  }
   if (act === "oup" || act === "odown") {
     const ord = exOf(dayById(day)).map(e => e.s), i = +a.dataset.i, j = act === "oup" ? i - 1 : i + 1;
     if (j < 0 || j >= ord.length) return;
@@ -756,7 +867,7 @@ sheetIn.addEventListener("click", e => {
   if (act === "oreset") { if (D.order) delete D.order[day]; save(); renderOrder(); return; }
   if (act === "odone") { sheet.close(); return; }
   if (act === "sopt") {
-    const base = PLAN.flatMap(d => d.ex).find(x => x.s === st.slot), g = G[base.g];
+    const base = planEx(PLAN.flatMap(d => d.ex).find(x => x.s === st.slot)), g = G[base.g];
     const o = a.dataset.n === base.n ? [base.n, base.lo, base.hi, base.f] : g.o.find(x => x[0] === a.dataset.n);
     st.n = o[0]; st.f = o[3];
     if (o[0] === base.n) { st.lo = base.lo; st.hi = base.hi; }
@@ -767,10 +878,10 @@ sheetIn.addEventListener("click", e => {
   if (act === "sminus") { st.sets = Math.max(1, st.sets - 1); return renderSwap(); }
   if (act === "splus") { st.sets = Math.min(6, st.sets + 1); return renderSwap(); }
   if (act === "ssave") {
-    const base = PLAN.flatMap(d => d.ex).find(x => x.s === st.slot);
+    const base = planEx(PLAN.flatMap(d => d.ex).find(x => x.s === st.slot));
     if (st.n === base.n && st.lo === base.lo && st.hi === base.hi && st.sets === base.sets) delete D.swaps[st.slot];
     else D.swaps[st.slot] = { n: st.n, lo: st.lo, hi: st.hi, sets: st.sets, f: st.f };
-    if (D.drafts[day] && D.drafts[day][st.slot] && cfg(st.slot).n !== st.n) delete D.drafts[day][st.slot];
+    if (D.drafts[day] && D.drafts[day][st.slot] && cfg(st.slot).n !== st.n) { delete D.drafts[day][st.slot]; delete D.drafts[day]["n:" + st.slot]; }
     save(); sheet.close(); render(); return;
   }
   if (act === "delsess") {
@@ -783,17 +894,31 @@ function finish() {
   const dr = D.drafts[day] || {}, d = dayById(day), ex = [];
   exOf(d).forEach(e => {
     const c = cfg(e.s);
-    const sets = (dr[e.s] || []).filter(s => s && s.done && num(s.r)).map(s => ({ w: num(s.w) || 0, r: num(s.r) }));
+    const sets = (dr[e.s] || []).filter(s => s && s.done && num(s.r)).map(s => Object.assign({ w: num(s.w) || 0, r: num(s.r) }, s.e ? { e: s.e } : {}));
     if (sets.length) ex.push({ slot: c.s, n: c.n, lo: c.lo, hi: c.hi, sets });
   });
   if (!ex.length) { toast("Odhacz przynajmniej jedną serię (✓)"); return; }
-  const undone = d.ex.reduce((a, e) => a + Math.max(0, cfg(e.s).sets - (dr[e.s] || []).filter(s => s && s.done).length), 0);
+  const undone = d.ex.reduce((a, e) => a + Math.max(0, setsN(e.s) - (dr[e.s] || []).filter(s => s && s.done).length), 0);
   if (undone && !confirm(`Zostało ${undone} nieodhaczonych serii. Zakończyć mimo to? Zapiszą się tylko odhaczone.`)) return;
-  D.sessions.push({ id: Date.now().toString(36), date: new Date().toISOString(), day, deload: !!deloadActive(), ex });
+  // rekordy: lepszy szacowany maks niż kiedykolwiek (z masą ciała: więcej dociążenia lub powtórzeń)
+  const prs = [];
+  if (!deloadActive()) ex.forEach(e => {
+    const h = hist(e.n); if (!h.length) return;
+    const bw = flagsOf(e.n).includes("b"), sc = bw ? (s => (s.w || 0) * 1000 + s.r) : e1;
+    const prev = Math.max(...h.flatMap(x => x.sets).map(sc)), best = e.sets.reduce((m, s) => sc(s) > sc(m) ? s : m);
+    if (sc(best) > prev + .01) prs.push({ n: e.n, txt: bw ? (best.w ? "+" + fmt(best.w) + " kg × " : "") + best.r + " powt." : fmt(best.w) + " kg × " + best.r,
+      sub: bw ? "" : "maks ≈ " + fmt(Math.round(sc(best))) + " kg (+" + fmt(Math.round((sc(best) - prev) * 10) / 10) + ")" });
+  });
+  D.sessions.push({ id: Date.now().toString(36), date: new Date().toISOString(), day, deload: !!deloadActive(), ex, pr: prs.length });
   delete D.drafts[day];
   save(); stopTimer();
   day = null; render(); scrollTo(0, 0);
-  toast("Zapisano. Następny: " + dayById(nextDay()).name);
+  const nx = dayById(nextDay()).name;
+  if (!prs.length) return toast("Zapisano. Następny: " + nx);
+  openSheet(`<div class="sheet-bar"><span style="min-width:72px"></span><h2>Trening zapisany</h2><button class="btn btn-plain" data-act="sclose" style="font-weight:600">Gotowe</button></div>
+    <h2 class="sec">${prs.length === 1 ? "Nowy rekord" : "Nowe rekordy: " + prs.length}</h2><div class="list">` +
+    prs.map(p => `<div class="row"><span style="min-width:0">${esc(p.n)}${p.sub ? `<span class="sub num">${esc(p.sub)}</span>` : ""}</span><span class="val num pr">${esc(p.txt)}</span></div>`).join("") +
+    `</div><p class="foot">Następny trening: ${esc(nx)}.</p>`);
 }
 
 /* ---------------- Kopia zapasowa ---------------- */
@@ -802,10 +927,13 @@ async function exportData() {
   const blob = new Blob([JSON.stringify(D)], { type: "application/json" });
   const file = new File([blob], name, { type: "application/json" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.share({ files: [file], title: name }); return backedUp(); } catch (e) { if (e.name === "AbortError") return; }
   }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  backedUp();
+}
+function backedUp() { D.lastBackup = new Date().toISOString(); save(); render(); toast("Kopia zapisana");
 }
 $("#fileBak").addEventListener("change", async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
