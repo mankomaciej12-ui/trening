@@ -189,6 +189,13 @@ dialog.sheet[open]{animation:up .35s var(--ease-sheet)}
 .field{width:100%;min-height:44px;border:0;border-radius:12px;background:var(--fill-2);padding:0 12px;font-size:1.0625rem;-webkit-appearance:none;appearance:none}
 .field:focus{outline:2px solid var(--accent)}
 
+/* Profile */
+.trend{font-weight:600}
+.trend.up{color:var(--green-text)}.trend.down{color:var(--red-text)}
+.badge-off{color:var(--label-2)}
+.card-img{display:block;width:100%;height:auto;border-radius:var(--radius-lg);margin:8px 0 12px}
+.prow input.field{width:55%;min-height:36px;text-align:right}
+
 /* Chart */
 .chart{background:var(--bg-cell);border-radius:var(--radius-lg);padding:12px 12px 6px}
 .chart svg{width:100%;height:auto;display:block}
@@ -213,6 +220,7 @@ dialog.sheet[open]{animation:up .35s var(--ease-sheet)}
 <nav class="tabbar" aria-label="Sekcje">
   <button class="tab" data-tab="train"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11"/></svg>Trening</button>
   <button class="tab" data-tab="progress"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7.5 15l4-4.5 3 3L20 7"/></svg>Postęp</button>
+  <button class="tab" data-tab="profile"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Profil</button>
   <button class="tab" data-tab="rules"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5"/></svg>Zasady</button>
   <button class="tab" data-tab="settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg>Ustawienia</button>
 </nav>
@@ -223,7 +231,7 @@ dialog.sheet[open]{animation:up .35s var(--ease-sheet)}
 <script>
 (function () {
 "use strict";
-const APP_VERSION = 5;
+const APP_VERSION = 7;
 
 /* ---- Aktualizacja z pliku: nowsza wersja zapisana w telefonie podmienia tę ---- */
 const storedCode = localStorage.getItem("tl.code"), storedV = +localStorage.getItem("tl.codeV") || 0;
@@ -246,35 +254,37 @@ const G = {
     ["Wyciskanie hantli na ławce płaskiej", 8, 14, "c"], ["Wyciskanie hantli na ławce skośnej", 8, 14, "c"]] },
   klataB: { t: "Klatka · grupa B", v: "https://www.youtube.com/watch?v=mX1YEtgY8Hg", o: [
     ["Krzyżowanie linek wyciągu z góry do dołu", 8, 14, "i"], ["Krzyżowanie linek wyciągu z dołu do góry", 8, 14, "i"],
-    ["Rozpiętki na ławce płaskiej/skośnej", 8, 14, "i"], ["Rozpiętki leżąc na podłodze", 8, 14, "i"], ["Bayesian flyes", 8, 14, "i"]] },
+    ["Rozpiętki na ławce płaskiej/skośnej", 8, 14, "i"], ["Rozpiętki leżąc na podłodze", 8, 14, "i"], ["Bayesian flyes", 8, 14, "i"], ["Rozpiętki na maszynie (butterfly)", 8, 14, "i"]] },
   barkiA: { t: "Barki · grupa A", v: "https://www.youtube.com/watch?v=7oG08dxIAHs", o: [
     ["OHP – wyciskanie sztangi stojąc", 5, 8, "c"], ["Wyciskanie sztangi nad głowę siedząc", 5, 12, "c"],
     ["Wyciskanie hantli nad głowę stojąc", 8, 14, "c"], ["Wyciskanie hantli nad głowę siedząc", 8, 14, "c"]] },
   barkiB: { t: "Barki · grupa B", v: "https://www.youtube.com/watch?v=7oG08dxIAHs", o: [
     ["Unoszenie hantli bokiem stojąc", 8, 14, "i"], ["Unoszenie hantli bokiem w oparciu o ławkę", 8, 14, "i"],
-    ["Unoszenie ramion bokiem na wyciągu", 8, 14, "i"], ["Przyciąganie linek do brody na wyciągu", 8, 14, "i"]] },
+    ["Unoszenie ramion bokiem na wyciągu", 8, 14, "i"], ["Przyciąganie linek do brody na wyciągu", 8, 14, "i"], ["Unoszenie ramion bokiem na maszynie", 8, 14, "i"]] },
   barkiC: { t: "Barki · grupa C (tył)", v: "https://www.youtube.com/watch?v=7oG08dxIAHs", o: [
     ["Facepull", 8, 14, "i"], ["Barbell facepull", 8, 14, "i"], ["Unoszenie bokiem w opadzie tułowia", 8, 14, "i"],
-    ["Odwrotne rozpiętki na ławce skośnej", 8, 14, "i"]] },
+    ["Odwrotne rozpiętki na ławce skośnej", 8, 14, "i"], ["Odwodzenie ramienia na maszynie jednorącz", 8, 14, "i"]] },
   biceps: { t: "Biceps (wszystkie zamienne)", v: "https://www.youtube.com/watch?v=pEwzR-jrSrs", o: [
     ["Uginanie hantli z supinacją", 8, 14, "i"], ["Uginanie hantli młotkowe", 8, 14, "i"], ["Uginanie hantli na modlitewniku", 8, 14, "i"],
     ["Uginanie hantli siedząc w oparciu o ławkę", 8, 14, "i"], ["Uginanie hantla 1 ręką w oparciu o kolano", 8, 14, "i"],
-    ["Uginanie sztangi prostej stojąc", 8, 14, "i"], ["Uginanie sztangi na modlitewniku", 8, 14, "i"], ["Bayesian curls", 8, 14, "i"], ["Herkulesy", 8, 14, "i"]] },
+    ["Uginanie sztangi prostej stojąc", 8, 14, "i"], ["Uginanie sztangi na modlitewniku", 8, 14, "i"], ["Bayesian curls", 8, 14, "i"], ["Herkulesy", 8, 14, "i"], ["Uginanie ramion na wyciągu", 8, 14, "i"]] },
   tricepsA: { t: "Triceps · grupa A", v: "https://www.youtube.com/watch?v=7Nbr6_ej_UI", o: [
     ["Wyciskanie francuskie hantla stojąc", 8, 14, "i"], ["Wyciskanie francuskie hantla siedząc", 8, 14, "i"],
     ["Wyciskanie francuskie leżąc (sztanga/hantle)", 8, 14, "i"], ["Prostowanie ramion na wyciągu", 8, 14, "i"]] },
   plecyA: { t: "Plecy · grupa A (pion)", v: "https://www.youtube.com/watch?v=U4NcaWjQHkA", o: [
     ["Podciąganie na drążku (nachwyt/podchwyt/neutralny)", 4, 15, "cb"], ["Ściąganie drążka wyciągu górnego do klatki", 8, 14, "c"],
-    ["Inverted row", 4, 15, "cb"]] },
+    ["Inverted row", 4, 15, "cb"], ["Ściąganie drążka wyciągu górnego wąsko, podchwytem", 8, 14, "c"], ["Ściąganie drążka wyciągu górnego szeroko, nachwytem", 8, 14, "c"]] },
   plecyB: { t: "Plecy · grupa B (wiosłowania)", v: "https://www.youtube.com/watch?v=4lLXNuDWW6E", o: [
     ["Wiosłowanie sztangą w opadzie tułowia", 6, 12, "c"], ["Wiosłowanie hantlem w oparciu o ławkę", 8, 14, "c"],
     ["Wiosłowanie hantlem w oparciu o stojak", 8, 14, "c"], ["Pendlay row", 5, 10, "c"], ["Wiosłowanie końcem sztangi", 6, 12, "c"],
-    ["Wiosłowanie końcem sztangi 1 ręką bokiem", 6, 12, "c"], ["Focze wiosło hantlami", 8, 14, "c"]] },
+    ["Wiosłowanie końcem sztangi 1 ręką bokiem", 6, 12, "c"], ["Focze wiosło hantlami", 8, 14, "c"], ["Wiosłowanie sztangą w opadzie podchwytem", 6, 12, "c"], ["Wiosłowanie końcem sztangi (T-bar), podchwyt", 6, 12, "c"], ["Wiosłowanie końcem sztangi (T-bar), nachwyt", 6, 12, "c"], ["Przyciąganie uchwytu wyciągu dolnego w siadzie", 8, 14, "c"]] },
   plecyC: { t: "Plecy · grupa C (martwe ciągi)", v: "https://www.youtube.com/watch?v=3mB0qnUQ7Yw", o: [
     ["Martwy ciąg klasyczny/sumo", 4, 8, "c"], ["Martwy ciąg na prostych nogach", 4, 8, "c"], ["Rumuński martwy ciąg", 5, 8, "c"]] },
   nogiA: { t: "Czworogłowe · grupa A", v: "", o: [
     ["Przysiad klasyczny", 5, 8, "c"], ["Przysiad low bar", 5, 8, "c"], ["Front squat", 5, 8, "c"], ["Goblet squat", 5, 15, "c"],
     ["Przysiad bułgarski (na nogę)", 5, 12, "c"]] },
+  nogiB: { t: "Czworogłowe · grupa B", v: "", o: [
+    ["Wypychanie nóg na suwnicy", 8, 12, "c"], ["Prostowanie nóg na maszynie", 8, 12, "i"]] },
   nogiC: { t: "Czworogłowe · grupa C", v: "", o: [
     ["Przysiad bułgarski (na nogę)", 5, 12, "c"], ["Zakroki z hantlami (na nogę)", 5, 12, "c"], ["Zakroki ze sztangą (na nogę)", 5, 12, "c"]] },
   dwuglowe: { t: "Dwugłowe ud", v: "", o: [
@@ -285,39 +295,40 @@ const G = {
     ["Allahy", 8, 20, "i"], ["Hollow body – spięcia", 8, 20, "ib"], ["Hollow body – spięcia z hantlem", 8, 20, "i"]] },
 };
 
-/* ---------------- Plan nr 4 (s. 77–78): Push / Pull / Push / Pull ---------------- */
+/* ---------------- Plan Push / Pull / Push / Pull (ćwiczenia Łukasza, grupy i zakresy z „Programu Genetycy”) ----------------
+   Zakresy poniżej są „na masie”. Na redukcji wielostawowe schodzą o 2 powtórzenia (planEx). Sloty p… zastąpiły t… z planu nr 4. */
 const NOTE_PULLUP = "Jeśli robisz 3 powtórzenia lub mniej, zamiast tego: 3 × 6 negatywów (powolne opuszczanie) + ściąganie drążka 2 × 8–10. Od 12 powtórzeń dołóż obciążenie (pas, hantel między stopy).";
 const PLAN = [
   { id: "T1", name: "Push A", type: "push", ex: [
-    { s: "t1a", n: "OHP – wyciskanie sztangi stojąc", g: "barkiA", sets: 4, lo: 6, hi: 8, f: "c" },
-    { s: "t1b", n: "Wyciskanie sztangi na ławce płaskiej", g: "klataA", sets: 3, lo: 8, hi: 10, f: "c" },
-    { s: "t1c", n: "Wyciskanie hantli na ławce skośnej", g: "klataA", sets: 3, lo: 8, hi: 10, f: "c" },
-    { s: "t1d", n: "Unoszenie hantli bokiem stojąc", g: "barkiB", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t1e", n: "Przysiad klasyczny", g: "nogiA", sets: 3, lo: 5, hi: 7, f: "c" },
-    { s: "t1f", n: "Prostowanie ramion na wyciągu", g: "tricepsA", sets: 3, lo: 8, hi: 10, f: "i" }] },
+    { s: "p1a", n: "Wyciskanie sztangi na ławce płaskiej", g: "klataA", sets: 4, lo: 8, hi: 10, f: "c" },
+    { s: "p1b", n: "Wyciskanie hantli na ławce skośnej", g: "klataA", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p1c", n: "OHP – wyciskanie sztangi stojąc", g: "barkiA", sets: 3, lo: 6, hi: 8, f: "c" },
+    { s: "p1d", n: "Wypychanie nóg na suwnicy", g: "nogiB", sets: 3, lo: 8, hi: 10, f: "c", note: "Stopy na szerokość bioder, kolana w linii palców. Nie odrywaj pośladków od oparcia na dole." },
+    { s: "p1e", n: "Unoszenie hantli bokiem stojąc", g: "barkiB", sets: 3, lo: 10, hi: 12, f: "i" },
+    { s: "p1f", n: "Prostowanie ramion na wyciągu", g: "tricepsA", sets: 3, lo: 8, hi: 10, f: "i", note: "Wyciąg górny, łokcie przy tułowiu." }] },
   { id: "T2", name: "Pull A", type: "pull", ex: [
-    { s: "t2a", n: "Martwy ciąg klasyczny/sumo", g: "plecyC", sets: 4, lo: 5, hi: 7, f: "c" },
-    { s: "t2b", n: "Podciąganie podchwytem", g: "plecyA", sets: 3, lo: 5, hi: 7, f: "cb", note: NOTE_PULLUP },
-    { s: "t2c", n: "Wiosłowanie sztangą w opadzie podchwytem", g: "plecyB", sets: 3, lo: 8, hi: 10, f: "c" },
-    { s: "t2d", n: "Ściąganie wyciągu górnego do klatki (wąsko)", g: "plecyA", sets: 3, lo: 8, hi: 10, f: "c" },
-    { s: "t2e", n: "Facepull", g: "barkiC", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t2f", n: "Uginanie sztangi na modlitewniku", g: "biceps", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t2g", n: "Unoszenie nóg w zwisie na drążku", g: "brzuchC", sets: 3, lo: 8, hi: 20, f: "ib" }] },
+    { s: "p2a", n: "Rumuński martwy ciąg", g: "dwuglowe", sets: 3, lo: 8, hi: 10, f: "c", note: "Biodra w tył, plecy proste, kolana lekko ugięte. Sztanga blisko nóg, schodzisz do napięcia tyłu ud." },
+    { s: "p2b", n: "Ściąganie drążka wyciągu górnego wąsko, podchwytem", g: "plecyA", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p2c", n: "Wiosłowanie końcem sztangi (T-bar), podchwyt", g: "plecyB", sets: 3, lo: 8, hi: 10, f: "c", note: "Talerze na jednym końcu sztangi, więc kalkulator talerzy tu nie działa." },
+    { s: "p2d", n: "Przyciąganie uchwytu wyciągu dolnego w siadzie", g: "plecyB", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p2e", n: "Odwodzenie ramienia na maszynie jednorącz", g: "barkiC", sets: 3, lo: 10, hi: 12, f: "i", note: "Tylny akton barków." },
+    { s: "p2f", n: "Uginanie hantli z supinacją", g: "biceps", sets: 3, lo: 8, hi: 10, f: "i", note: "Stojąc, bez bujania tułowiem." },
+    { s: "p2g", n: "Allahy", g: "brzuchC", sets: 3, lo: 10, hi: 15, f: "i", note: "Spięcia brzucha na wyciągu klęcząc. Zaokrąglasz plecy, biodra stoją w miejscu." }] },
   { id: "T3", name: "Push B", type: "push", ex: [
-    { s: "t3a", n: "Wyciskanie sztangi na ławce skośnej", g: "klataA", sets: 4, lo: 6, hi: 8, f: "c" },
-    { s: "t3b", n: "Wyciskanie sztangi nad głowę siedząc", g: "barkiA", sets: 3, lo: 6, hi: 8, f: "c" },
-    { s: "t3c", n: "Krzyżowanie linek wyciągu z dołu do góry", g: "klataB", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t3d", n: "Unoszenie ramion bokiem na wyciągu", g: "barkiB", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t3e", n: "Przysiad bułgarski (na nogę)", g: "nogiC", sets: 3, lo: 8, hi: 10, f: "c", note: "Powtórzenia i ciężar podajesz na jedną nogę." },
-    { s: "t3f", n: "Wyciskanie francuskie leżąc (sztanga/hantle)", g: "tricepsA", sets: 3, lo: 8, hi: 10, f: "i" }] },
+    { s: "p3a", n: "Wyciskanie sztangi na ławce skośnej", g: "klataA", sets: 4, lo: 8, hi: 10, f: "c" },
+    { s: "p3b", n: "Wyciskanie hantli na ławce płaskiej", g: "klataA", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p3c", n: "Wyciskanie hantli nad głowę siedząc", g: "barkiA", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p3d", n: "Prostowanie nóg na maszynie", g: "nogiB", sets: 3, lo: 10, hi: 12, f: "i" },
+    { s: "p3e", n: "Rozpiętki na maszynie (butterfly)", g: "klataB", sets: 3, lo: 10, hi: 12, f: "i" },
+    { s: "p3f", n: "Unoszenie ramion bokiem na maszynie", g: "barkiB", sets: 3, lo: 10, hi: 12, f: "i" },
+    { s: "p3g", n: "Wyciskanie francuskie leżąc (sztanga/hantle)", g: "tricepsA", sets: 3, lo: 8, hi: 10, f: "i" }] },
   { id: "T4", name: "Pull B", type: "pull", ex: [
-    { s: "t4a", n: "Pendlay row", g: "plecyB", sets: 3, lo: 5, hi: 7, f: "c" },
-    { s: "t4b", n: "Ściąganie wyciągu górnego do klatki (szeroko)", g: "plecyA", sets: 3, lo: 8, hi: 10, f: "c", note: "Szerzej niż w Pull A." },
-    { s: "t4c", n: "Wiosłowanie końcem sztangi", g: "plecyB", sets: 3, lo: 5, hi: 7, f: "c" },
-    { s: "t4d", n: "Rumuński martwy ciąg", g: "dwuglowe", sets: 3, lo: 8, hi: 10, f: "c" },
-    { s: "t4e", n: "Odwrotne rozpiętki na ławce skośnej", g: "barkiC", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t4f", n: "Uginanie hantla 1 ręką w oparciu o kolano", g: "biceps", sets: 3, lo: 8, hi: 10, f: "i" },
-    { s: "t4g", n: "Hollow body – spięcia z hantlem", g: "brzuchC", sets: 3, lo: 8, hi: 15, f: "i", note: "Ruch tylko górą ciała, lędźwie cały czas przy podłodze." }] },
+    { s: "p4a", n: "Ściąganie drążka wyciągu górnego szeroko, nachwytem", g: "plecyA", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p4b", n: "Wiosłowanie sztangą w opadzie podchwytem", g: "plecyB", sets: 3, lo: 8, hi: 10, f: "c" },
+    { s: "p4c", n: "Wiosłowanie końcem sztangi (T-bar), nachwyt", g: "plecyB", sets: 3, lo: 8, hi: 10, f: "c", note: "Talerze na jednym końcu sztangi, więc kalkulator talerzy tu nie działa." },
+    { s: "p4d", n: "Uginanie nóg na maszynie siedząc", g: "dwuglowe", sets: 3, lo: 10, hi: 12, f: "i" },
+    { s: "p4e", n: "Odwrotne rozpiętki na ławce skośnej", g: "barkiC", sets: 3, lo: 10, hi: 12, f: "i" },
+    { s: "p4f", n: "Uginanie ramion na wyciągu", g: "biceps", sets: 3, lo: 8, hi: 10, f: "i" }] }
 ];
 
 /* ---------------- Dane ---------------- */
@@ -331,6 +342,8 @@ function save() {
 }
 // wersja 5: domyślnym celem jest redukcja (jednorazowo, potem wybór w Ustawieniach zostaje)
 if (!D.goal2) { D.goal2 = 1; D.goal = "redukcja"; save(); }
+// wersja 6: nowy plan Łukasza (sloty p…); historia wyników zostaje, bo jest zapisana po nazwach ćwiczeń
+if (!D.plan6) { D.plan6 = 1; D.swaps = {}; D.order = {}; D.drafts = {}; save(); }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 /* ---------------- Pomocnicze ---------------- */
@@ -480,7 +493,7 @@ const view = $("#view");
 
 function render() {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab ? "page" : "false"));
-  ({ train: vTrain, progress: vProgress, rules: vRules, settings: vSettings })[tab]();
+  ({ train: vTrain, progress: vProgress, profile: vProfile, rules: vRules, settings: vSettings })[tab]();
   awake();
 }
 
@@ -516,7 +529,7 @@ function vTrain() {
     const nSets = setsN(c.s);
     const wu = warmups(c, firstC, dr[0] && num(dr[0].w) || t.w);
     if (isC(c) && !bw) firstC = false;
-    const pl = !isB(c) && t.w && BAR.test(c.n) ? plates(t.w) : "";
+    const pl = !isB(c) && t.w && BAR.test(c.n) && !/końcem/.test(c.n) ? plates(t.w) : "";
     const goalTxt = t.first ? "Dobierz ciężar" : (bw && !t.w ? "" : (bw ? "+" : "") + fmt(t.w) + " kg × ") + t.reps.join(" · ");
     h += `<article class="ex" data-slot="${c.s}">
       <div class="ex-head"><span class="ex-num">${idx + 1}</span>
@@ -603,10 +616,143 @@ function chart(hh, ws, what) {
   return `<div class="chart">${s}</div>`;
 }
 
+/* ---------------- Profil ---------------- */
+// główne boje: sloty z planu (jeśli zamienione, liczy się zamiennik)
+const KEY_LIFTS = [["p1a", "Wyciskanie na płaskiej"], ["p1c", "OHP"], ["p2a", "Rumuński martwy ciąg"], ["p2c", "Wiosłowanie T-bar"], ["p1d", "Suwnica"]];
+const liftName = ([slot, short]) => { const n = cfg(slot).n; return [n, PLAN.some(d => d.ex.some(e => e.s === slot && e.n === n)) ? short : n]; };
+function bwAvg(daysAgo) {
+  const to = Date.now() - daysAgo * DAY, fr = to - 7 * DAY;
+  const v = D.bw.filter(x => { const t = new Date(x.date).getTime(); return t > fr && t <= to; }).map(x => x.kg);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+const curBw = () => bwAvg(0) || (D.bw.length ? D.bw[D.bw.length - 1].kg : null);
+// szacowany maks z ostatniego treningu i zmiana względem treningu sprzed ≥ 4 tygodni (albo pierwszego)
+function liftStats(n) {
+  const hh = hist(n); if (!hh.length) return null;
+  const last = hh[hh.length - 1], now = bestE1(last.sets), lastT = new Date(last.date).getTime();
+  const old = hh.filter(x => lastT - new Date(x.date).getTime() >= 28 * DAY).pop() || hh[0];
+  return { now, d: old === last ? null : now - bestE1(old.sets) };
+}
+const trendTxt = d => d == null ? "" : d >= .5 ? "↗ +" + fmt(Math.round(d)) + " kg w 4 tyg." : d <= -.5 ? "↘ −" + fmt(Math.round(-d)) + " kg w 4 tyg." : "→ bez zmian w 4 tyg.";
+const trendCls = d => d == null ? "" : d >= .5 ? "up" : d <= -.5 ? "down" : "";
+const relTxt = (v, bw) => bw ? fmt(Math.round(v / bw * 100) / 100) + " × masa ciała" : "";
+function weekKey(iso) { const d = new Date(iso); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+function badges() {
+  const n = D.sessions.length, bw = curBw();
+  const bench = hist(cfg("p1a").n), benchE1 = bench.length ? Math.max(...bench.map(x => bestE1(x.sets))) : 0, benchW = bench.length ? Math.max(...bench.map(x => topW(x.sets))) : 0;
+  // najdłuższa seria pełnych tygodni (4 treningi) pod rząd
+  const wk = {}; D.sessions.forEach(s => { const k = weekKey(s.date); wk[k] = (wk[k] || 0) + 1; });
+  let run = 0, best = 0, prev = null;
+  Object.keys(wk).map(Number).sort((a, b) => a - b).forEach(k => { if (wk[k] >= PLAN.length) { run = prev != null && Math.round((k - prev) / (7 * DAY)) === 1 ? run + 1 : 1; prev = k; best = Math.max(best, run); } else { run = 0; prev = null; } });
+  return [["Pierwszy trening", n >= 1], ["10 treningów", n >= 10], ["50 treningów", n >= 50], ["100 treningów", n >= 100],
+    ["Pełny tydzień: 4 treningi", best >= 1], ["Miesiąc bez opuszczonego treningu", best >= 4],
+    ["Pierwszy rekord", D.sessions.some(s => s.pr)], ["Pierwszy deload", !!D.deloadStart || D.sessions.some(s => s.deload)],
+    ["Płaska: 1 × masa ciała (szac. maks)", !!bw && benchE1 >= bw], ["Płaska: 100 kg na serii", benchW >= 100]];
+}
+function vProfile() {
+  const ss = D.sessions.slice().sort((a, b) => a.date < b.date ? -1 : 1), bw = curBw(), bw4 = bwAvg(28);
+  const weeks = ss.length ? Math.floor((Date.now() - new Date(ss[0].date).getTime()) / (7 * DAY)) + 1 : 0;
+  const last4 = ss.filter(s => Date.now() - new Date(s.date).getTime() < 28 * DAY).length;
+  let h = `<h1 style="margin-top:28px">Profil</h1>
+  <div class="list"><div class="row prow"><label for="nameIn">Imię</label><input id="nameIn" class="field" maxlength="24" autocomplete="given-name" placeholder="Wpisz imię" value="${esc(D.name || "")}"></div>
+    <div class="row"><span>Cel</span><span class="val">${D.goal === "redukcja" ? "Redukcja" : "Masa"}</span></div>
+    <div class="row"><span>Masa ciała<span class="sub">średnia z 7 dni</span></span><span class="val num">${bw ? fmt(Math.round(bw * 10) / 10) + " kg" + (bw4 ? ` (${bw - bw4 >= 0 ? "+" : "−"}${fmt(Math.round(Math.abs(bw - bw4) * 10) / 10)} w 4 tyg.)` : "") : "—"}</span></div>
+    <div class="row"><span>Staż</span><span class="val num">${weeks ? weeks + " tyg. · " + ss.length + " trening" + (ss.length === 1 ? "" : ss.length % 10 >= 2 && ss.length % 10 <= 4 && (ss.length % 100 < 12 || ss.length % 100 > 14) ? "i" : "ów") : "—"}</span></div>
+    <div class="row"><span>Frekwencja<span class="sub">ostatnie 4 tygodnie</span></span><span class="val num">${ss.length ? Math.min(100, Math.round(last4 / (PLAN.length * 4) * 100)) + "% (" + last4 + " z " + PLAN.length * 4 + ")" : "—"}</span></div></div>
+  <button class="btn btn-pri btn-block" data-act="card" style="margin-top:16px">Udostępnij kartę postępów</button>`;
+
+  h += `<h2 class="sec">Główne boje · szacowany maks</h2><div class="list">` + KEY_LIFTS.map(k => {
+    const [n, short] = liftName(k), st = liftStats(n);
+    if (!st) return `<div class="row"><span>${esc(short)}<span class="sub">brak wyników</span></span><span class="val">—</span></div>`;
+    return `<button class="row" data-act="exhist" data-n="${esc(n)}"><span style="min-width:0">${esc(short)}<span class="sub num">${relTxt(st.now, bw)}${bw && st.d != null ? " · " : ""}<span class="trend ${trendCls(st.d)}">${trendTxt(st.d)}</span></span></span><span class="val num" style="color:var(--label);font-weight:600">${fmt(Math.round(st.now))} kg</span><span class="chev">›</span></button>`;
+  }).join("") + `</div><p class="foot">Szacowany maks na 1 powtórzenie z najlepszej serii ostatniego treningu. „× masa ciała” to uczciwa miara na redukcji: jeśli ciężar spada razem z wagą, siła jest utrzymana.${bw ? "" : " Wpisz wagę w zakładce Postęp, żeby to policzyć."}</p>`;
+
+  // obwody
+  const M = D.meas || [], m0 = M[0], m1 = M[M.length - 1];
+  h += `<h2 class="sec">Obwody</h2><div class="list">` + (m1 ? MEAS.map(([k, l]) => m1[k] ? `<div class="row"><span>${l}</span><span class="val num">${fmt(m1[k])} cm${M.length > 1 && m0[k] ? ` (${m1[k] - m0[k] >= 0 ? "+" : "−"}${fmt(Math.round(Math.abs(m1[k] - m0[k]) * 10) / 10)})` : ""}</span></div>` : "").join("") + `<div class="row"><span class="sub" style="margin:0">Ostatni pomiar: ${esc(dlong(m1.date))}${M.length > 1 ? " · zmiana od pierwszego" : ""}</span></div>` : "") +
+    `<button class="row" data-act="meas" style="color:var(--accent-text)">Dodaj pomiar</button></div><p class="foot">Co 2–4 tygodnie, rano, w tym samym miejscu. Na redukcji najlepszy znak: talia w dół, siła stoi.</p>`;
+
+  // rekordy
+  const names = []; const seen = new Set();
+  PLAN.forEach(d => d.ex.forEach(e => { const n = cfg(e.s).n; if (!seen.has(n)) { seen.add(n); names.push(n); } }));
+  D.sessions.forEach(s => s.ex.forEach(e => { if (!seen.has(e.n)) { seen.add(e.n); names.push(e.n); } }));
+  const recs = names.map(n => { const hh = hist(n); if (!hh.length) return null; const bwx = flagsOf(n).includes("b"), sc = bwx ? (s => (s.w || 0) * 1000 + s.r) : e1; let b = null;
+    hh.forEach(x => x.sets.forEach(st => { if (!b || sc(st) > sc(b.s)) b = { s: st, date: x.date }; })); return [n, b, bwx]; }).filter(Boolean);
+  h += `<h2 class="sec">Rekordy</h2>` + (recs.length ? `<div class="list">` + recs.map(([n, b, bwx]) => `<button class="row" data-act="exhist" data-n="${esc(n)}"><span style="min-width:0">${esc(n)}<span class="sub">${esc(dlong(b.date))}</span></span><span class="val num">${bwx ? (b.s.w ? "+" + fmt(b.s.w) + " kg × " : "") + b.s.r + " powt." : fmt(b.s.w) + " kg × " + b.s.r}</span><span class="chev">›</span></button>`).join("") + `</div>` : `<div class="empty">Rekordy pojawią się po pierwszym treningu.</div>`);
+
+  const bd = badges(), got = bd.filter(b => b[1]).length;
+  h += `<h2 class="sec">Odznaki · ${got} z ${bd.length}</h2><div class="list">` + bd.map(([l, ok]) => `<div class="row"><span class="${ok ? "" : "badge-off"}">${esc(l)}</span><span class="val${ok ? " pr" : ""}">${ok ? "✓ zdobyta" : "jeszcze nie"}</span></div>`).join("") + `</div>`;
+  view.innerHTML = h;
+}
+const MEAS = [["talia", "Talia"], ["klatka", "Klatka"], ["ramie", "Ramię"], ["udo", "Udo"]];
+function openMeas() {
+  const last = (D.meas || []).slice(-1)[0] || {};
+  openSheet(`<div class="sheet-bar"><button class="btn btn-plain" data-act="sclose">Anuluj</button><h2>Pomiar obwodów</h2><button class="btn btn-plain" data-act="msave" style="font-weight:600">Zapisz</button></div>
+    <div class="list" style="margin-top:8px">` + MEAS.map(([k, l]) => `<div class="row prow"><label for="m_${k}">${l}, cm</label><input id="m_${k}" class="field num" inputmode="decimal" placeholder="${last[k] ? fmt(last[k]) : "cm"}"></div>`).join("") + `</div>
+    <p class="foot">Taśma przylega, ale nie wcina się. Talia na wysokości pępka, ramię i udo w najszerszym miejscu. Puste pole pomijasz.</p>`);
+}
+
+/* ---------------- Karta postępów (obrazek do Messengera) ---------------- */
+let cardFile = null;
+function drawCard() {
+  const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d"), F = '-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Arial,sans-serif';
+  const font = (w, px) => { x.font = w + " " + px + "px " + F; };
+  const fit = (t, max) => { if (x.measureText(t).width <= max) return t; while (t.length > 1 && x.measureText(t + "…").width > max) t = t.slice(0, -1); return t + "…"; };
+  const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
+  const bw = curBw(), ss = D.sessions, weeks = ss.length ? Math.floor((Date.now() - new Date(ss.map(s => s.date).sort()[0]).getTime()) / (7 * DAY)) + 1 : 0;
+  x.fillStyle = "#0b0b0f"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#ff9f0a"; x.fillRect(0, 0, W / 2, 14); x.fillStyle = "#5e5ce6"; x.fillRect(W / 2, 0, W / 2, 14); // push / pull
+  x.textBaseline = "alphabetic";
+  font("700", 30); x.fillStyle = "#ffb340"; x.textAlign = "left"; x.fillText("TRENING · PUSH / PULL", 64, 104);
+  x.fillStyle = "#98989f"; x.textAlign = "right"; x.fillText(new Date().toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" }), W - 64, 104);
+  x.textAlign = "left"; font("800", 92); x.fillStyle = "#fff"; x.fillText(fit(D.name || "Mój postęp", W - 128), 64, 214);
+  font("500", 34); x.fillStyle = "#b4b4bb";
+  x.fillText(fit([D.goal === "redukcja" ? "Redukcja" : "Masa", bw ? fmt(Math.round(bw * 10) / 10) + " kg" : "", weeks ? weeks + " tyg." : "", ss.length + " treningów"].filter(Boolean).join("  ·  "), W - 128), 64, 274);
+  font("700", 28); x.fillStyle = "#98989f"; x.fillText("SZACOWANY MAKS NA 1 POWTÓRZENIE", 64, 360);
+  const rows = KEY_LIFTS.map(k => { const [n, short] = liftName(k); return [short, liftStats(n)]; }).filter(r => r[1]);
+  let y = 388;
+  if (!rows.length) { font("500", 36); x.fillStyle = "#b4b4bb"; x.fillText("Pierwsze wyniki pojawią się po treningu.", 64, y + 60); }
+  rows.forEach(([lbl, st]) => {
+    x.fillStyle = "#1c1c1e"; rr(48, y, W - 96, 132, 30); x.fill();
+    font("600", 40); x.fillStyle = "#fff"; x.textAlign = "left"; x.fillText(fit(lbl, 560), 88, y + 60);
+    font("500", 30); x.fillStyle = "#b4b4bb"; x.fillText(relTxt(st.now, bw) || " ", 88, y + 106);
+    x.textAlign = "right"; font("800", 64); x.fillStyle = "#fff"; x.fillText(fmt(Math.round(st.now)) + " kg", W - 88, y + 72);
+    font("600", 30); x.fillStyle = st.d == null ? "#98989f" : st.d >= .5 ? "#30d158" : st.d <= -.5 ? "#ff6961" : "#b4b4bb";
+    x.fillText(st.d == null ? "pierwszy pomiar" : trendTxt(st.d), W - 88, y + 112);
+    y += 146;
+  });
+  const mon = new Date(); mon.setDate(1); mon.setHours(0, 0, 0, 0);
+  const prM = ss.filter(s => new Date(s.date) >= mon).reduce((a, s) => a + (s.pr || 0), 0), bd = badges();
+  x.textAlign = "left"; font("700", 36); x.fillStyle = "#fff";
+  x.fillText(`Rekordy w tym miesiącu: ${prM}   ·   Odznaki: ${bd.filter(b => b[1]).length} z ${bd.length}`, 64, Math.max(y + 60, 1180));
+  font("500", 24); x.fillStyle = "#8e8e93";
+  x.fillText("Maks liczony z najlepszej serii: ciężar × (1 + powtórzenia / 30). Program Genetycy.", 64, H - 56);
+  return cv;
+}
+function openCard() {
+  const cv = drawCard(); cardFile = null;
+  cv.toBlob(b => { cardFile = new File([b], "trening-karta-" + today() + ".png", { type: "image/png" }); }, "image/png");
+  const rows = KEY_LIFTS.map(k => { const [n, short] = liftName(k), st = liftStats(n); return st ? short + " " + fmt(Math.round(st.now)) + " kg" : null; }).filter(Boolean);
+  openSheet(`<div class="sheet-bar"><span style="min-width:72px"></span><h2>Karta postępów</h2><button class="btn btn-plain" data-act="sclose" style="font-weight:600">Gotowe</button></div>
+    <img class="card-img" src="${cv.toDataURL("image/png")}" alt="Karta postępów: ${esc(D.name || "")} ${esc(rows.join(", ") || "brak wyników")}">
+    <button class="btn btn-pri btn-block" data-act="cshare">Udostępnij</button>
+    <p class="foot">W oknie udostępniania wybierz Messengera. Możesz też przytrzymać obrazek i zapisać go w Zdjęciach.</p>`);
+}
+async function shareCard() {
+  if (!cardFile) { toast("Chwila, karta się tworzy"); return; }
+  if (navigator.canShare && navigator.canShare({ files: [cardFile] })) {
+    try { await navigator.share({ files: [cardFile] }); } catch (e) {}
+    return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(cardFile); a.download = cardFile.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
 const R = (title, body, open) => `<details class="dz"${open ? " open" : ""}><summary class="row">${title}</summary><div class="rule">${body}</div></details>`;
 function vRules() {
   view.innerHTML = `<h1 style="margin-top:28px">Zasady</h1>
-  <p class="foot" style="margin:-8px 4px 16px">Ściągawka z „Programu Genetycy”, plan nr 4: 4 treningi w tygodniu, nacisk na górę ciała.</p>
+  <p class="foot" style="margin:-8px 4px 16px">Ściągawka z „Programu Genetycy”: Push/Pull, 4 treningi w tygodniu. Ćwiczenia ułożone pod Łukasza, grupy i zakresy z konfiguratora programu.</p>
   <div class="list">
   ${R("Harmonogram tygodnia", `<p>Przykład: <b>pon</b> Push A · <b>wt</b> Pull A · <b>śr</b> wolne · <b>czw</b> Push B · <b>pt</b> Pull B · weekend wolny.</p><p>Dni możesz przesuwać, byle zostały 4 treningi w tygodniu i ta sama kolejność. Aplikacja sama podpowiada następny trening.</p>`, true)}
   ${R("Progresja: zakres i stały ciężar", `<p>Zakres 6–8 znaczy: wszystkie serie <b>tym samym ciężarem</b>, od 6 do 8 powtórzeń.</p><ul><li>Co trening dokładasz 1 powtórzenie w serii.</li><li>Gdy zrobisz górę zakresu we wszystkich seriach, dokładasz <b>2,5–5 kg</b> i wracasz na dół zakresu.</li><li>Izolacje rosną wolniej: cięższy hantel raz na 1–2 miesiące to norma.</li></ul><p>Liczy się tylko progres przy tej samej technice. Bujanie się i oszukiwanie to nie progres. Lepsza technika też jest progresem.</p>`)}
@@ -618,7 +764,6 @@ function vRules() {
   ${R("Zastój: co robić", `<p>Jeden słabszy trening nic nie znaczy. Zmiany wprowadzasz dopiero po <b>2–3 tygodniach</b> bez progresu.</p><p>Najpierw sprawdź: dodatni bilans kalorii, sen, czy nie robisz wszystkiego do upadku.</p><ul><li>1. Zmień zakres powtórzeń.</li><li>2. Zmień ćwiczenie z konfiguratora.</li><li>3. Zrób deload, jeśli dawno go nie było.</li><li>4. Nadal stoi: przejdź na kolejny plan.</li></ul>`)}
   ${R("Deload", `<p>Co <b>8–12 tygodni na masie</b> i co <b>6–8 tygodni na redukcji</b>: 7 dni treningu na <b>50% ciężaru</b>. Częściej, jeśli jesteś zmęczony i brak progresu.</p><p>Deload nie psuje progresu: zbija zmęczenie i zmniejsza ryzyko kontuzji.</p>`)}
   ${R("Siła spada na redukcji", `<p><b>Powtórzenia na redukcji.</b> Przy utrzymaniu mięśni najważniejsza jest intensywność, a objętość może być mniejsza. Dlatego na redukcji ćwiczenia wielostawowe są o 2 powtórzenia niżej niż w planie (np. 8–10 → 6–8), ale nie niżej niż pozwala dane ćwiczenie. Izolacje zostają bez zmian. Cel zmienisz w Ustawieniach.</p><p>Mały spadek jest normalny: siła względem masy ciała może zostać ta sama. Na redukcji celem jest <b>utrzymanie siły</b>.</p><ul><li>Chudniesz szybciej niż 0,5–1% masy na tydzień? Dodaj kalorii.</li><li>Dawno nie było deloadu? Zrób go.</li><li>Pilnuj snu.</li><li>Po deloadzie nadal spada: odejmij 1 serię w ćwiczeniu, które leci w dół (zmniejszysz liczbę serii przyciskiem ⇄).</li></ul>`)}
-  ${R("Podciąganie, gdy jeszcze nie wychodzi", `<ul><li>3 × 6 negatywów (jak najwolniejsze opuszczanie) + ściąganie drążka 2 × 8–10.</li><li>Co trening +1 negatyw, aż do 12.</li><li>Podciąganie w ćwierć ruchu ze skrzyni, z czasem odsuwaj skrzynię.</li><li>W trakcie treningu 3–4 razy zwis na drążku.</li><li>Gdy zrobisz 4–5 podciągnięć podchwytem, przechodzisz na serie z planu.</li></ul>`)}
   ${R("Priorytet (tylko na masie)", `<p>Raczej po roku solidnego stażu. Na partię, na której ci zależy, możesz dodać <b>od 2 do maksymalnie 5 serii w tygodniu</b>, ale <b>tylko izolacjami</b>. Nigdy dodatkowych wyciskań, wiosłowań, martwych ciągów, przysiadów, dipów ani podciągania.</p><p>Dodawaj po 2 serie. Jeśli siła spada, odejmij to, co dodałeś.</p>`)}
   ${R("Technika", `<p>Obejrzyj film przed ćwiczeniem, zrób tak samo i <b>nagraj się z boku</b>. To najlepszy sposób na wyłapanie błędów i sprawdzenie, czy seria była naprawdę ciężka. Linki do filmów są w karcie zamiany (⇄).</p>`)}
   </div>`;
@@ -635,7 +780,7 @@ function vSettings() {
   <div class="row"><span>Tygodnie treningu od tego czasu</span><span class="val num">${wk} z ${a}–${b}</span></div>
   ${deloadActive() ? `<button class="row" data-act="enddeload" style="color:var(--accent-text)">Zakończ deload wcześniej</button>` : `<button class="row" data-act="deload" style="color:var(--accent-text)">Zacznij deload (7 dni)</button>`}</div>
   <h2 class="sec">Plan</h2>
-  <div class="list"><div class="row"><span>Program</span><span class="val">Plan nr 4 · Push/Pull</span></div>
+  <div class="list"><div class="row"><span>Program</span><span class="val">Push/Pull · plan Łukasza</span></div>
   <div class="row"><span>Zamienione ćwiczenia</span><span class="val num">${Object.keys(D.swaps).length}</span></div>
   <div class="row"><label for="barSel">Gryf do kalkulatora talerzy</label><select id="barSel" class="field" style="width:auto;min-height:36px">${[20, 15, 10].map(v => `<option value="${v}"${(D.bar || 20) === v ? " selected" : ""}>${v} kg</option>`).join("")}</select></div>
   <button class="row" data-act="resetplan" style="color:var(--accent-text)">Przywróć oryginalne ćwiczenia</button></div>
@@ -829,6 +974,8 @@ view.addEventListener("click", e => {
     g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.v === ds[i].e));
     return;
   }
+  if (act === "card") return openCard();
+  if (act === "meas") return openMeas();
   if (act === "bsnooze") { D.backupSnooze = Date.now() + 3 * DAY; save(); render(); return; }
   if (act === "order") return openOrder();
   if (act === "finish") return finish();
@@ -847,12 +994,20 @@ view.addEventListener("click", e => {
 
 view.addEventListener("change", e => {
   if (e.target.id === "barSel") { D.bar = +e.target.value; save(); toast("Gryf: " + D.bar + " kg"); }
+  if (e.target.id === "nameIn") { D.name = e.target.value.trim().slice(0, 24); save(); }
 });
 
 sheetIn.addEventListener("click", e => {
   const a = e.target.closest("[data-act]"); if (!a) return;
   const act = a.dataset.act, st = swapState;
   if (act === "sclose") return sheet.close();
+  if (act === "cshare") return shareCard();
+  if (act === "msave") {
+    const m = { date: new Date().toISOString() }; let any = false;
+    MEAS.forEach(([k]) => { const v = num($("#m_" + k).value); if (v && v > 10 && v < 250) { m[k] = v; any = true; } });
+    if (!any) { toast("Wpisz przynajmniej jeden obwód w cm"); return; }
+    D.meas = D.meas || []; D.meas.push(m); save(); sheet.close(); render(); toast("Pomiar zapisany"); return;
+  }
   if (act === "nsave") {
     const v = $("#noteIn").value.trim(); D.notes = D.notes || {};
     if (v) D.notes[a.dataset.n] = v; else delete D.notes[a.dataset.n];
